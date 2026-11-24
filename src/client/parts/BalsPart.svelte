@@ -22,6 +22,9 @@
           type: "text/css",
           rel: "stylesheet",
           href: "https://furage.github.io/valus/csshake.min.v2.css",
+          integrity:
+            "sha384-FU787bnsFHCYnGU+hNseMHZGdqL54SIyqZvsqdojK6IV6juHVSjtzr/fmpv030tw",
+          crossorigin: "anonymous",
         })
         .appendTo("head");
       jQuery(".valus_res").addClass(
@@ -39,6 +42,9 @@
         jQuery("#app").css("background", "#8b5e5e");
         const s = document.createElement("script");
         s.src = "https://furage.github.io/valus/bomb.v3.js";
+        // 他人の GitHub Pages のスクリプトをこのオリジンで動かすので、中身が変わったら読み込まない（SRI）
+        s.integrity =
+          "sha384-hUaSoz5vORAKVzQd+ij8Mw4PZbVVDNg/lz9oIIK5wGUgHLLCnicE6340zpJAQMVu";
         s.crossOrigin = "anonymous";
         document.body.appendChild(s);
       }, 2500);

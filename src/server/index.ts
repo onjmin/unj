@@ -74,6 +74,11 @@ import { TokenBucket } from "./mylib/token-bucket.js";
 
 validateEnv();
 
+// async のハンドラから漏れた例外でプロセスを落とさない（落ちるとメモリ上のアク禁・BANリストが消え、全員が切断される）
+process.on("unhandledRejection", (reason) => {
+	logger.error(reason instanceof Error ? reason : new Error(String(reason)));
+});
+
 const bannedCheckMiddleware = (
 	req: Request,
 	res: Response,
@@ -123,6 +128,7 @@ const adminAuthMiddleware = (
 };
 
 const app = express();
+app.disable("x-powered-by");
 app.set("trust proxy", false); // req.ip は使わない。IPは detectClientIpFromHeaders で求める（X-Forwarded-For の末尾だけ信用）
 const server = http.createServer(app);
 
@@ -185,6 +191,22 @@ if (DEV_MODE || STG_MODE) {
 		res.sendFile(path.resolve(ROOT_PATH, "src", "server", "index.html"));
 	});
 }
+
+// express の既定のエラー応答は NODE_ENV=production でないとスタックトレース（内部のパス）を返すので、自前で返す。
+// 壊れたJSON・大きすぎる本文は body-parser が status 付きで投げてくる
+app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
+	if (res.headersSent) {
+		next(err);
+		return;
+	}
+	const status = Number((err as { status?: unknown })?.status);
+	if (status >= 400 && status < 500) {
+		res.status(status).json({ ok: false, error: "Bad Request" });
+		return;
+	}
+	logger.error(err instanceof Error ? err : new Error(String(err)));
+	res.status(500).json({ ok: false, error: "Internal Server Error" });
+});
 
 /**
  * 以下の verify 系は、弾いた（切断した）ら false を返す

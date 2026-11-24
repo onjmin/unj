@@ -12,18 +12,35 @@ import type { HeadlineThread } from "../../common/response/schema.js";
 import { encodeThreadId } from "../mylib/anti-debug.js";
 import auth from "../mylib/auth.js";
 import { makeCcUserAvatar, makeCcUserId, makeCcUserName } from "../mylib/cc.js";
-import { getIP } from "../mylib/ip.js";
+import { getIP, ipKey, ipPrefixKey } from "../mylib/ip.js";
 import { logger } from "../mylib/log.js";
 import nonce from "../mylib/nonce.js";
 import { pool } from "../mylib/pool.js";
 import { isSameSimhash } from "../mylib/simhash.js";
-import { broadcastLimit, getHeadlineRoom } from "../mylib/socket.js";
+import {
+	broadcastLimit,
+	getHeadlineRoom,
+	limitByIP,
+	limitByIPPrefix,
+} from "../mylib/socket.js";
 import { TokenBucket } from "../mylib/token-bucket.js";
 
 const api = "makeThread";
 export const tokenBucket = new TokenBucket({
 	capacity: 1, // burstなし
 	refillRate: 1 / 120, // 120秒で1回復
+	costPerAction: 1,
+});
+// ユーザーを作り溜めて乗り換えれば枠を増やせるので、IP（IPv6は/64）と拠点（/48）でも絞る。
+// 同時に繋げる人数（limitByIP・limitByIPPrefix）ぶんの速さなので、正規の利用では届かない
+const tokenBucketByIP = new TokenBucket({
+	capacity: limitByIP,
+	refillRate: limitByIP / 120,
+	costPerAction: 1,
+});
+const tokenBucketByIPPrefix = new TokenBucket({
+	capacity: limitByIPPrefix,
+	refillRate: limitByIPPrefix / 120,
 	costPerAction: 1,
 });
 
@@ -75,6 +92,15 @@ export default ({ socket, io }: { socket: Socket; io: Server }) => {
 		// レートリミット
 		if (!tokenBucket.attempt(userId)) {
 			logger.verbose(`⌛ ${tokenBucket.getCooldownSeconds(userId).toFixed(1)}`);
+			return;
+		}
+		const ip = ipKey(getIP(socket));
+		const prefix = ipPrefixKey(getIP(socket));
+		if (
+			!tokenBucketByIP.attempt(ip) ||
+			(prefix !== ip && !tokenBucketByIPPrefix.attempt(prefix))
+		) {
+			logger.verbose(`⌛ IP ${api}`);
 			return;
 		}
 

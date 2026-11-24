@@ -196,7 +196,8 @@ export const parseVideoEmbedYouTube = (url: URL): string | undefined => {
 		id = url.searchParams.get("v") || "";
 	}
 
-	if (!id) return;
+	// v= は自由に書けるので、"../" や "?" で embed 以外のパス・パラメータを組み立てさせない
+	if (!/^[A-Za-z0-9_-]{1,32}$/.test(id)) return;
 
 	// 開始秒数の抽出 (t=21s, start=21, time_continue=21, ハッシュ内の #t=21s など)
 	const timeParam =

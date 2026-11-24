@@ -183,8 +183,14 @@ export const normalizeBannedIP = (ip: string): string => {
  * プロパイダを照合せずに済む軽い処理
  */
 export const sliceIPRange = (ip: string): string => {
-	if (ip.includes(".")) return ip.split(".").slice(0, 2).join("."); // IPv4 の場合、上位 16ビット（255.255.0.0 相当）を取得
-	if (ip.includes(":")) return ip.split(":").slice(0, 4).join(":"); // IPv6 の場合、上位 32ビット（通常のプロバイダ識別単位）を取得
+	if (net.isIPv4(ip)) return ip.split(".").slice(0, 2).join("."); // IPv4 の場合、上位 16ビット（255.255.0.0 相当）を取得
+	if (net.isIPv6(ip)) {
+		// IPv6 の場合、上位 32ビット（通常のプロバイダ識別単位）を取得。
+		// 生の文字列を ":" で割ると "::" の省略で桁がずれ、/64 や端末側のビットまで入って
+		// 回線を乗り換えるだけで別プロバイダ扱いになる（自演防止IDをすり抜けられる）ので、必ず展開してから切る
+		const groups = expandIPv6(ip);
+		if (groups) return groups.slice(0, 2).join(":");
+	}
 	return ip; // エントロピーを捨てないように、異常な入力値ならそのまま返す
 };
 

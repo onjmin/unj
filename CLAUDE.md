@@ -36,6 +36,7 @@
 **表示（XSS）**
 - `{@html}`・`innerHTML` に外から来た値を渡さない。どうしても要るなら DOMPurify で無害化する。
 - リンク・埋め込みに使う URL は `isHttpUrl` で http(s) か確かめる。ホストは `findIn`（`whitelist/site-info.ts`）のように `new URL().hostname` の完全一致か、`.` 付きの後方一致で比べる。文字列の部分一致は使わない。
+- 外部のスクリプト・CSS を読み込むときは、`integrity`（SRI）と `crossOrigin = "anonymous"` を付ける。
 - iframe の src は、固定ホストにパースした ID を埋めて組み立てる。postMessage は `e.origin` を確かめる。
 
 **IP・BAN・レート制限**

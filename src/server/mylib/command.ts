@@ -289,7 +289,10 @@ export const parseCommand = async ({
 						const banned = [];
 						for (const ref of refArray) {
 							cache1.delete(ref.userId);
-							cache2.delete(userIPCache.get(ref.userId) || ref.ip);
+							// !aku と同じ単位（ipKey）で消す。今のIPと、アク禁時に使われたかもしれない投稿元IPの両方
+							for (const ip of [userIPCache.get(ref.userId), ref.ip]) {
+								if (ip) cache2.delete(ipKey(ip));
+							}
 							banned.push(ref.num);
 						}
 						results.push(
@@ -411,7 +414,10 @@ export const parseCommand = async ({
 						if (!userIP2) userIP2 = await fetchUserIP(userId, poolClient);
 						if (!userIP2 || userIP2 === "0.0.0.0") break;
 						const tests = [];
-						tests.push(userIP1 === userIP2 ? "〇IP同一" : "×IP別人");
+						// IPv6は/64の中でアドレスを変えられ、"::" の省略で表記も変わるので ipKey で比べる
+						tests.push(
+							ipKey(userIP1) === ipKey(userIP2) ? "〇IP同一" : "×IP別人",
+						);
 						tests.push(ref.userId === userId ? "〇UID同一" : "×UID別人");
 						tests.push(ref.ccUserId === ccUserId ? "〇ID同一" : "×ID別人");
 						tests.push(
